@@ -57,6 +57,17 @@ body{background:var(--cream)}
 .request-form input{width:100%;min-width:0;min-height:48px;padding:11px 13px;border:1px solid #d4e0da;border-radius:10px;outline:0;background:#fff;color:var(--ink);font-size:14px;font-weight:500}
 .request-form input:focus{border-color:var(--lime);box-shadow:0 0 0 3px #f6d39b55}
 .request-form .button{width:100%;margin-top:4px}
+.contact-honeypot{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+.form-status{min-height:1.4em;margin:0;color:#fff;font-size:13px;line-height:1.4}
+.form-status:empty{display:none}
+.form-status[data-state="error"]{color:#ffceca}
+.form-status[data-state="success"]{color:#d8ffb8}
+.request-form .button:disabled{opacity:.56;cursor:wait;transform:none}
+.detail-inquiry{background:#fff;border-color:#d7e8e3}
+.detail-inquiry label{color:var(--ink)}
+.detail-inquiry .form-status{color:var(--ink)}
+.detail-inquiry .form-status[data-state="error"]{color:#ad3030}
+.detail-inquiry .form-status[data-state="success"]{color:#14624f}
 .site-footer{background:#eeeae1}
 .detail-hero-new,.detail-hero-new .detail-hero-content{min-height:330px}
 .detail-hero-new{background:#173b41}

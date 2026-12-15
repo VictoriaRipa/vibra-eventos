@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { upcomingEvents } = require('./public-events');
+const { validateInquiry, deliverInquiry } = require('./contact');
 const CLOUD = Boolean(process.env.VERCEL);
 const { readEvents, saveEvent, removeEvent } = require(CLOUD ? './database-cloud' : './database');
 
@@ -14,6 +15,7 @@ const UPLOAD_DIR = path.join(STORAGE_DIR, 'uploads');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 const loginAttempts = new Map();
+const inquiryAttempts = new Map();
 
 if (!CLOUD) {
   fs.mkdirSync(PRIVATE_DIR, { recursive: true });
@@ -197,6 +199,18 @@ async function handleRequest(req, res) {
     if (pathname.startsWith('/api/')) {
       if (req.method !== 'GET' && !sameOrigin(req)) return fail(res, 403, 'Origen no permitido.');
       if (pathname === '/api/events' && req.method === 'GET') return send(res, 200, upcomingEvents(await readEvents(true)));
+      if (pathname === '/api/inquiries' && req.method === 'POST') {
+        const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+        const now = Date.now();
+        const attempt = inquiryAttempts.get(ip);
+        if (attempt && attempt.count >= 5 && now - attempt.since < 60 * 60 * 1000) return fail(res, 429, 'Recibimos varias consultas. Probá de nuevo más tarde.');
+        const inquiry = validateInquiry(await readBody(req, 4096));
+        if (!inquiry) return fail(res, 400, 'Revisá los datos de la consulta.');
+        if (inquiry.website) return send(res, 200, { ok:true });
+        inquiryAttempts.set(ip, attempt && now - attempt.since < 60 * 60 * 1000 ? { since:attempt.since, count:attempt.count+1 } : { since:now, count:1 });
+        await deliverInquiry(inquiry);
+        return send(res, 200, { ok:true });
+      }
       if (pathname === '/api/admin/session' && req.method === 'GET') return send(res, 200, { authenticated:authenticated(req) });
       if (pathname === '/api/admin/login' && req.method === 'POST') {
         const ip = req.socket.remoteAddress || 'unknown';
@@ -239,7 +253,7 @@ async function handleRequest(req, res) {
   } catch (error) {
     const isInput = /Falta |demasiado|formato|válid|permitid|Cargá|Hay |cantidad|posición|Seleccioná|Usá |imagen|sector|fecha|hora|coordenadas|entero/i.test(error.message);
     if (!isInput) console.error(error);
-    return fail(res,isInput ? 400 : 500,isInput ? error.message : 'Ocurrió un error al guardar.');
+    return fail(res,isInput ? 400 : 500,isInput ? error.message : pathname === '/api/inquiries' ? 'No pudimos enviar la consulta. Probá de nuevo en unos minutos.' : 'Ocurrió un error al guardar.');
   }
 }
 

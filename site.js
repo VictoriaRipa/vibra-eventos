@@ -1,4 +1,3 @@
-const WHATSAPP_NUMBER = '5492326434718';
 const app = document.getElementById('app');
 document.getElementById('year').textContent = new Date().getFullYear();
 
@@ -13,7 +12,33 @@ const dateValue = occurrence => new Date(`${occurrence.date}T12:00:00-03:00`);
 const prettyDate = occurrence => `${weekdayFmt.format(dateValue(occurrence))} ${dateFmt.format(dateValue(occurrence))}`;
 const totalStock = occurrence => occurrence.sectors.reduce((sum, sector) => sum + sector.quantity, 0);
 const firstDate = event => [...event.occurrences].sort((a,b) => a.date.localeCompare(b.date))[0];
-const whatsappUrl = message => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+
+async function sendInquiry(form, payload) {
+  if (form.dataset.sending === 'true') return;
+  const button = form.querySelector('[type="submit"]');
+  const status = form.querySelector('[role="status"]');
+  form.dataset.sending = 'true';
+  button.disabled = true;
+  status.textContent = 'Enviando tu consulta…';
+  status.dataset.state = 'pending';
+  try {
+    const response = await fetch('/api/inquiries', {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json' },
+      body: JSON.stringify({ ...payload, website:form.elements.website?.value || '' }),
+    });
+    if (!response.ok) throw new Error('No pudimos enviar la consulta. Probá de nuevo en unos minutos.');
+    status.textContent = '¡Listo! Recibimos tu consulta y te vamos a responder por correo.';
+    status.dataset.state = 'success';
+    form.reset();
+  } catch (error) {
+    status.textContent = error.message;
+    status.dataset.state = 'error';
+  } finally {
+    form.dataset.sending = 'false';
+    button.disabled = button.dataset.available === 'false';
+  }
+}
 
 async function loadEvents() {
   try {
@@ -37,8 +62,8 @@ function eventCard(event) {
 
 function renderHome() {
   document.title = 'Vibra — Agenda de eventos';
-  app.innerHTML = `<section class="section landing-agenda" id="eventos"><div class="wrap"><div class="landing-intro"><span class="eyebrow">La agenda</span><h1>Que nada te impida <em>vibrar.</em></h1><p>¿No conseguiste entradas para el show que querías? Mirá las fechas disponibles y consultanos por WhatsApp. Si no lo encontrás, pedilo más abajo.</p></div><div class="browse-tools"><div class="chips" id="category-chips" aria-label="Filtrar por categoría"></div><label class="search-box">${icon('search')}<input id="event-search" type="search" placeholder="Buscar eventos o lugares..." aria-label="Buscar eventos o lugares" /></label></div><div class="event-grid" id="event-grid"></div></div></section>
-  <section class="request-section" id="pedir-show"><div class="wrap request-panel"><div class="request-copy"><span class="request-eyebrow">Lo buscamos con vos</span><h2>¿El show que buscás no está?</h2><p>Contanos qué evento querés ver, cuántas entradas necesitás y para qué día. Mandanos tu pedido por WhatsApp y lo agendamos.</p></div><form class="request-form" id="request-show-form"><label>Evento o artista<input name="event" type="text" placeholder="¿A quién querés ver?" maxlength="100" required/></label><div class="request-form-row"><label>Cantidad de entradas<input name="quantity" type="number" min="1" max="30" value="2" required/></label><label>Día o fecha<input name="day" type="text" placeholder="Ej.: sábado 15/11" maxlength="80" required/></label></div><button class="button button-lime" type="submit">${icon('whatsapp')} Enviar pedido por WhatsApp</button></form></div></section>`;
+  app.innerHTML = `<section class="section landing-agenda" id="eventos"><div class="wrap"><div class="landing-intro"><span class="eyebrow">La agenda</span><h1>Que nada te impida <em>vibrar.</em></h1><p>¿No conseguiste entradas para el show que querías? Mirá las fechas disponibles y envianos tu consulta. Si no lo encontrás, pedilo más abajo.</p></div><div class="browse-tools"><div class="chips" id="category-chips" aria-label="Filtrar por categoría"></div><label class="search-box">${icon('search')}<input id="event-search" type="search" placeholder="Buscar eventos o lugares..." aria-label="Buscar eventos o lugares" /></label></div><div class="event-grid" id="event-grid"></div></div></section>
+  <section class="request-section" id="pedir-show"><div class="wrap request-panel"><div class="request-copy"><span class="request-eyebrow">Lo buscamos con vos</span><h2>¿El show que buscás no está?</h2><p>Contanos qué evento querés ver, cuántas entradas necesitás y para qué día. Te respondemos por correo.</p></div><form class="request-form" id="request-show-form"><div class="request-form-row"><label>Tu nombre<input name="name" type="text" autocomplete="name" maxlength="80" required/></label><label>Tu correo<input name="email" type="email" autocomplete="email" maxlength="254" required/></label></div><label>Evento o artista<input name="event" type="text" placeholder="¿A quién querés ver?" maxlength="120" required/></label><div class="request-form-row"><label>Cantidad de entradas<input name="quantity" type="number" min="1" max="30" value="2" required/></label><label>Día o fecha<input name="day" type="text" placeholder="Ej.: sábado 15/11" maxlength="80" required/></label></div><input class="contact-honeypot" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true"/><button class="button button-lime" type="submit">Enviar consulta ${icon('arrow')}</button><p class="form-status" role="status" aria-live="polite"></p></form></div></section>`;
   const chips = document.getElementById('category-chips');
   const categories = ['Todos', ...new Set(events.map(event => event.category))];
   chips.innerHTML = categories.map((category,index) => `<button class="chip${index===0?' active':''}" type="button" data-category="${esc(category)}" aria-pressed="${index===0}">${esc(category)}</button>`).join('');
@@ -53,15 +78,14 @@ function renderHome() {
   }
   chips.addEventListener('click', e => { const button=e.target.closest('[data-category]'); if(!button)return; category=button.dataset.category; chips.querySelectorAll('button').forEach(chip=>{const active=chip===button;chip.classList.toggle('active',active);chip.setAttribute('aria-pressed',active)}); updateGrid(); });
   search.addEventListener('input',updateGrid);
-  document.getElementById('request-show-form').addEventListener('submit', e => {
+  document.getElementById('request-show-form').addEventListener('submit', async e => {
     e.preventDefault();
     const form = e.currentTarget;
-    const name = form.elements.event.value.trim();
+    const event = form.elements.event.value.trim();
     const quantity = Number(form.elements.quantity.value);
     const day = form.elements.day.value.trim();
-    if (!name || !day || !Number.isInteger(quantity) || quantity < 1 || quantity > 30) return;
-    const message = `Hola, busco entradas para ${name}. Cantidad: ${quantity}. Día o fecha: ${day}. ¿Lo pueden agendar y avisarme si consiguen disponibilidad?`;
-    window.open(whatsappUrl(message), '_blank', 'noopener,noreferrer');
+    if (!event || !day || !Number.isInteger(quantity) || quantity < 1 || quantity > 30) return;
+    await sendInquiry(form, { name:form.elements.name.value.trim(), email:form.elements.email.value.trim(), event, date:day, venue:'', sector:'', quantity, message:'Quiero saber si pueden conseguir entradas.' });
   });
   updateGrid();
 }
@@ -94,7 +118,7 @@ function renderDetail(event) {
     <div class="wrap event-shell">
       <div class="journey-intro">
         <div><span class="eyebrow">Entradas disponibles</span><h2>Elegí tu lugar en 3 pasos.</h2></div>
-        <p>Primero la fecha, después el sector. Te llevamos a WhatsApp con tu selección lista para consultar.</p>
+        <p>Primero la fecha, después el sector. Dejanos tus datos y te respondemos por correo.</p>
       </div>
       <div class="journey-panel">
         <section class="journey-step" id="step-date">
@@ -106,8 +130,8 @@ function renderDetail(event) {
           <div class="seat-choice-grid"><div id="sector-map"></div><div class="sector-picker"><span class="field-label">Sectores con stock</span><div class="sector-options" id="sector-options"></div><p>Marcamos en el plano únicamente los sectores cargados para esta función.</p></div></div>
         </section>
         <section class="journey-step" id="step-consult">
-          <header class="journey-step-head"><span class="journey-number">03</span><div><h3>Revisá y consultá</h3><p>La disponibilidad final se confirma por WhatsApp.</p></div></header>
-          <div class="checkout-grid"><div class="choice-summary"><small>Tu selección</small><strong id="selected-date"></strong><span id="selected-sector-label"></span></div><div class="checkout-actions"><div class="quantity-row"><span class="field-label">Cantidad de entradas</span><div class="quantity-control"><button type="button" id="qty-minus" aria-label="Restar una entrada">−</button><span id="quantity" aria-live="polite">1</span><button type="button" id="qty-plus" aria-label="Sumar una entrada">+</button></div></div><a class="button button-purple" id="book-link" target="_blank" rel="noopener noreferrer">${icon('whatsapp')} Consultar por WhatsApp</a><p>La consulta no reserva entradas ni descuenta stock.</p></div></div>
+          <header class="journey-step-head"><span class="journey-number">03</span><div><h3>Revisá y consultá</h3><p>Te confirmamos disponibilidad y próximos pasos por correo.</p></div></header>
+          <div class="checkout-grid"><div class="choice-summary"><small>Tu selección</small><strong id="selected-date"></strong><span id="selected-sector-label"></span></div><form class="checkout-actions request-form detail-inquiry" id="event-inquiry-form"><div class="quantity-row"><span class="field-label">Cantidad de entradas</span><div class="quantity-control"><button type="button" id="qty-minus" aria-label="Restar una entrada">−</button><span id="quantity" aria-live="polite">1</span><button type="button" id="qty-plus" aria-label="Sumar una entrada">+</button></div></div><label>Tu nombre<input name="name" type="text" autocomplete="name" maxlength="80" required/></label><label>Tu correo<input name="email" type="email" autocomplete="email" maxlength="254" required/></label><input class="contact-honeypot" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true"/><button class="button button-purple" id="book-button" type="submit">Consultar disponibilidad ${icon('arrow')}</button><p class="form-status" role="status" aria-live="polite"></p><p>La consulta no reserva entradas ni descuenta stock.</p></form></div>
         </section>
       </div>
       <div class="more-grid"><section class="detail-section about-event"><span class="eyebrow">Sobre el evento</span><h2>Una noche para recordar.</h2><div class="detail-description">${esc(event.description).split(/\n+/).map(p=>`<p>${p}</p>`).join('')}</div><div class="info-strip"><span class="info-pill">${icon('pin')} ${esc(event.venue)}</span><span class="info-pill">${icon('calendar')} Desde ${dateFmt.format(dateValue(first))}</span></div></section>${venueMap(event)}</div>
@@ -120,7 +144,7 @@ function renderDetail(event) {
   const mapContainer = document.getElementById('sector-map');
   const options = document.getElementById('sector-options');
   const qtyEl = document.getElementById('quantity');
-  const bookingLink = document.getElementById('book-link');
+  const bookingButton = document.getElementById('book-button');
 
   function renderSelection() {
     dateTabs.innerHTML = [...event.occurrences].sort((a,b)=>a.date.localeCompare(b.date)).map(occurrence=>`<button type="button" class="date-tab${occurrence.id===selectedOccurrence.id?' active':''}" data-date-id="${esc(occurrence.id)}" aria-pressed="${occurrence.id===selectedOccurrence.id}"><span>${dayFmt.format(dateValue(occurrence))} ${monthFmt.format(dateValue(occurrence)).replace('.','').toUpperCase()}</span><small>${totalStock(occurrence)} disponibles</small></button>`).join('');
@@ -135,20 +159,20 @@ function renderDetail(event) {
     qtyEl.textContent = quantity;
     document.getElementById('qty-minus').disabled = !sector || quantity<=1;
     document.getElementById('qty-plus').disabled = !sector || quantity>=max;
-    if (sector) {
-      bookingLink.href = whatsappUrl(`Hola, quiero consultar por ${quantity} ${quantity===1?'entrada':'entradas'} para ${event.title} el ${dateFmt.format(dateValue(selectedOccurrence))}${selectedOccurrence.time?` a las ${selectedOccurrence.time}`:''} en ${event.venue}, sector ${sector.name}. ¿Hay disponibilidad y cuáles son las formas de pago?`);
-      bookingLink.removeAttribute('aria-disabled');
-      bookingLink.removeAttribute('tabindex');
-    } else {
-      bookingLink.removeAttribute('href');
-      bookingLink.setAttribute('aria-disabled','true');
-      bookingLink.setAttribute('tabindex','-1');
-    }
+    bookingButton.dataset.available = String(Boolean(sector));
+    bookingButton.disabled = !sector || document.getElementById('event-inquiry-form').dataset.sending === 'true';
   }
   dateTabs.addEventListener('click', e => { const button=e.target.closest('[data-date-id]'); if(!button)return; selectedOccurrence=event.occurrences.find(item=>item.id===button.dataset.dateId); selectedSectorId=selectedOccurrence.sectors.find(sector=>sector.quantity>0)?.id||null; quantity=1; renderSelection(); });
   app.querySelector('.journey-panel').addEventListener('click',e=>{ const button=e.target.closest('[data-sector-id]'); if(!button||button.disabled)return; selectedSectorId=button.dataset.sectorId; quantity=1; renderSelection(); });
   document.getElementById('qty-minus').addEventListener('click',()=>{quantity=Math.max(1,quantity-1);renderSelection();});
   document.getElementById('qty-plus').addEventListener('click',()=>{const sector=selectedOccurrence.sectors.find(item=>item.id===selectedSectorId);quantity=Math.min(sector?.quantity||1,quantity+1);renderSelection();});
+  document.getElementById('event-inquiry-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const sector = selectedOccurrence.sectors.find(item=>item.id===selectedSectorId && item.quantity>0);
+    if (!sector) return;
+    const form = e.currentTarget;
+    await sendInquiry(form, { name:form.elements.name.value.trim(), email:form.elements.email.value.trim(), event:event.title, date:`${prettyDate(selectedOccurrence)}${selectedOccurrence.time ? ` · ${selectedOccurrence.time} hs` : ''}`, venue:event.venue, sector:sector.name, quantity, message:'' });
+  });
   renderSelection();
 }
 
