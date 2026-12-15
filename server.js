@@ -20,7 +20,7 @@ const inquiryAttempts = new Map();
 if (!CLOUD) {
   fs.mkdirSync(PRIVATE_DIR, { recursive: true });
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-} else if (!process.env.ADMIN_PASSWORD) {
+} else if (!process.env.ADMIN_PASSWORD && process.env.VERCEL_ENV === 'production') {
   throw new Error('Falta ADMIN_PASSWORD para proteger el administrador.');
 }
 
@@ -211,6 +211,7 @@ async function handleRequest(req, res) {
         await deliverInquiry(inquiry);
         return send(res, 200, { ok:true });
       }
+      if (pathname.startsWith('/api/admin/') && CLOUD && !process.env.ADMIN_PASSWORD) return fail(res, 503, 'El administrador no está disponible en esta vista previa.');
       if (pathname === '/api/admin/session' && req.method === 'GET') return send(res, 200, { authenticated:authenticated(req) });
       if (pathname === '/api/admin/login' && req.method === 'POST') {
         const ip = req.socket.remoteAddress || 'unknown';

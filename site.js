@@ -47,7 +47,9 @@ async function loadEvents() {
     events = await response.json();
     route();
   } catch {
-    app.innerHTML = `<section class="wrap not-found"><h1>La agenda necesita el servidor.</h1><p>Iniciá la web con <code>node server.js</code> y abrí <code>http://127.0.0.1:3000</code>.</p></section>`;
+    events = [];
+    renderHome();
+    document.getElementById('event-grid').innerHTML = '<div class="empty-state"><h3>La agenda no está disponible ahora</h3><p>Podés enviarnos tu consulta desde el formulario de abajo.</p><a class="button button-outline" href="#/pedir-show">Consultar un show</a></div>';
   }
 }
 
