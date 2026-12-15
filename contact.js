@@ -1,12 +1,12 @@
 const { z } = require('zod');
 
 const inquirySchema = z.strictObject({
-  name: z.string().trim().min(2).max(80),
+  name: z.string().trim().min(2).max(80).regex(/^[^\r\n]+$/),
   email: z.email().max(254),
-  event: z.string().trim().min(2).max(120),
-  date: z.string().trim().min(2).max(80),
-  venue: z.string().trim().max(120).default(''),
-  sector: z.string().trim().max(120).default(''),
+  event: z.string().trim().min(2).max(120).regex(/^[^\r\n]+$/),
+  date: z.string().trim().min(2).max(80).regex(/^[^\r\n]+$/),
+  venue: z.string().trim().max(120).regex(/^[^\r\n]*$/).default(''),
+  sector: z.string().trim().max(120).regex(/^[^\r\n]*$/).default(''),
   quantity: z.number().int().min(1).max(30),
   message: z.string().trim().max(500).default(''),
   website: z.string().max(100).default(''),
@@ -20,32 +20,37 @@ function validateInquiry(input) {
 
 async function deliverInquiry(inquiry, options = {}) {
   const destination = options.destination || process.env.CONTACT_EMAIL;
+  const apiKey = options.apiKey || process.env.RESEND_API_KEY;
   const transport = options.fetch || fetch;
   if (!destination) throw new Error('CONTACT_EMAIL no configurado.');
+  if (!apiKey) throw new Error('RESEND_API_KEY no configurado.');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
-    const response = await transport(`https://formsubmit.co/ajax/${encodeURIComponent(destination)}`, {
+    const response = await transport('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization:`Bearer ${apiKey}` },
       body: JSON.stringify({
-        _subject: `Consulta Vibra · ${inquiry.event}`,
-        _template: 'table',
-        _captcha: 'false',
-        name: inquiry.name,
-        email: inquiry.email,
-        evento: inquiry.event,
-        fecha: inquiry.date,
-        lugar: inquiry.venue || 'A confirmar',
-        sector: inquiry.sector || 'Sin preferencia',
-        cantidad: inquiry.quantity,
-        mensaje: inquiry.message || 'Sin mensaje adicional',
+        from: 'Vibra Tickets <onboarding@resend.dev>',
+        to: [destination],
+        reply_to: inquiry.email,
+        subject: `Consulta Vibra · ${inquiry.event}`,
+        text: [
+          `Nombre: ${inquiry.name}`,
+          `Correo: ${inquiry.email}`,
+          `Evento: ${inquiry.event}`,
+          `Fecha: ${inquiry.date}`,
+          `Lugar: ${inquiry.venue || 'A confirmar'}`,
+          `Sector: ${inquiry.sector || 'Sin preferencia'}`,
+          `Cantidad: ${inquiry.quantity}`,
+          `Mensaje: ${inquiry.message || 'Sin mensaje adicional'}`,
+        ].join('\n'),
       }),
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`El proveedor respondió ${response.status}.`);
     const result = await response.json();
-    if (result.success !== 'true' && result.success !== true) throw new Error('El proveedor rechazó la consulta.');
+    if (typeof result.id !== 'string' || !result.id) throw new Error('El proveedor rechazó la consulta.');
   } finally {
     clearTimeout(timeout);
   }

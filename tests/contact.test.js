@@ -11,6 +11,7 @@ const inquiry = {
 test('la consulta rechaza datos inválidos y campos extra', () => {
   assert.equal(validateInquiry({ ...inquiry, email:'no-es-correo' }), null);
   assert.equal(validateInquiry({ ...inquiry, quantity:31 }), null);
+  assert.equal(validateInquiry({ ...inquiry, event:'Lali\nOtro asunto' }), null);
   assert.equal(validateInquiry({ ...inquiry, admin:true }), null);
   assert.deepEqual(validateInquiry(inquiry), inquiry);
 });
@@ -19,14 +20,17 @@ test('el destino queda del lado servidor y la entrega incluye la selección', as
   let called = false;
   await deliverInquiry(inquiry, {
     destination:'private@example.com',
+    apiKey:'test-key',
     fetch:async (url, options) => {
       called = true;
-      assert.equal(url, 'https://formsubmit.co/ajax/private%40example.com');
+      assert.equal(url, 'https://api.resend.com/emails');
+      assert.equal(options.headers.Authorization, 'Bearer test-key');
       const body = JSON.parse(options.body);
-      assert.equal(body.sector, 'Platea Baja 104');
-      assert.equal(body.cantidad, 2);
-      assert.equal(body.email, 'ana@example.com');
-      return { ok:true, json:async () => ({ success:'true' }) };
+      assert.equal(body.to[0], 'private@example.com');
+      assert.equal(body.reply_to, 'ana@example.com');
+      assert.match(body.text, /Platea Baja 104/);
+      assert.match(body.text, /Cantidad: 2/);
+      return { ok:true, json:async () => ({ id:'email-123' }) };
     },
   });
   assert.equal(called, true);
@@ -34,7 +38,7 @@ test('el destino queda del lado servidor y la entrega incluye la selección', as
 
 test('el rechazo del proveedor no se informa como entrega exitosa', async () => {
   await assert.rejects(
-    deliverInquiry(inquiry, { destination:'private@example.com', fetch:async () => ({ ok:true, json:async () => ({ success:'false' }) }) }),
+    deliverInquiry(inquiry, { destination:'private@example.com', apiKey:'test-key', fetch:async () => ({ ok:true, json:async () => ({ error:'blocked' }) }) }),
     /rechazó/
   );
 });
