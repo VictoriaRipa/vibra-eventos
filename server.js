@@ -5,7 +5,10 @@ const crypto = require('node:crypto');
 const { upcomingEvents } = require('./public-events');
 const { validateInquiry, deliverInquiry } = require('./contact');
 const CLOUD = Boolean(process.env.VERCEL);
-const { readEvents, saveEvent, removeEvent } = require(CLOUD ? './database-cloud' : './database');
+const database = () => require(CLOUD ? './database-cloud' : './database');
+const readEvents = (...args) => database().readEvents(...args);
+const saveEvent = (...args) => database().saveEvent(...args);
+const removeEvent = (...args) => database().removeEvent(...args);
 
 const ROOT = __dirname;
 const STORAGE_DIR = path.resolve(process.env.STORAGE_DIR || ROOT);
