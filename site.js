@@ -28,7 +28,7 @@ async function sendInquiry(form, payload) {
       body: JSON.stringify({ ...payload, website:form.elements.website?.value || '' }),
     });
     if (!response.ok) throw new Error('No pudimos enviar la consulta. Probá de nuevo en unos minutos.');
-    status.textContent = '¡Listo! Recibimos tu consulta y te vamos a responder por correo.';
+    status.textContent = '¡Listo! Recibimos tu consulta y te vamos a responder por correo o WhatsApp.';
     status.dataset.state = 'success';
     form.reset();
   } catch (error) {
@@ -65,7 +65,7 @@ function eventCard(event) {
 function renderHome() {
   document.title = 'Vibra — Agenda de eventos';
   app.innerHTML = `<section class="section landing-agenda" id="eventos"><div class="wrap"><div class="landing-intro"><span class="eyebrow">La agenda</span><h1>Que nada te impida <em>vibrar.</em></h1><p>¿No conseguiste entradas para el show que querías? Mirá las fechas disponibles y envianos tu consulta. Si no lo encontrás, pedilo más abajo.</p></div><div class="browse-tools"><div class="chips" id="category-chips" aria-label="Filtrar por categoría"></div><label class="search-box">${icon('search')}<input id="event-search" type="search" placeholder="Buscar eventos o lugares..." aria-label="Buscar eventos o lugares" /></label></div><div class="event-grid" id="event-grid"></div></div></section>
-  <section class="request-section" id="pedir-show"><div class="wrap request-panel"><div class="request-copy"><span class="request-eyebrow">Lo buscamos con vos</span><h2>¿El show que buscás no está?</h2><p>Contanos qué evento querés ver, cuántas entradas necesitás y para qué día. Te respondemos por correo.</p></div><form class="request-form" id="request-show-form"><div class="request-form-row"><label>Tu nombre<input name="name" type="text" autocomplete="name" maxlength="80" required/></label><label>Tu correo<input name="email" type="email" autocomplete="email" maxlength="254" required/></label></div><label>Evento o artista<input name="event" type="text" placeholder="¿A quién querés ver?" maxlength="120" required/></label><div class="request-form-row"><label>Cantidad de entradas<input name="quantity" type="number" min="1" max="30" value="2" required/></label><label>Día o fecha<input name="day" type="text" placeholder="Ej.: sábado 15/11" maxlength="80" required/></label></div><input class="contact-honeypot" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true"/><button class="button button-lime" type="submit">Enviar consulta ${icon('arrow')}</button><p class="form-status" role="status" aria-live="polite"></p></form></div></section>`;
+  <section class="request-section" id="pedir-show"><div class="wrap request-panel"><div class="request-copy"><span class="request-eyebrow">Lo buscamos con vos</span><h2>¿El show que buscás no está?</h2><p>Contanos qué evento querés ver, cuántas entradas necesitás y para qué día. Te respondemos por correo o WhatsApp.</p></div><form class="request-form" id="request-show-form"><div class="request-form-row"><label>Tu nombre<input name="name" type="text" autocomplete="name" maxlength="80" required/></label><label>Tu correo<input name="email" type="email" autocomplete="email" maxlength="254" required/></label></div><label><span>Tu WhatsApp <small class="field-hint">con código de país</small></span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+54 9 11 1234 5678" minlength="11" maxlength="25" pattern="\\+[0-9 ()-]{10,24}" required/></label><label>Evento o artista<input name="event" type="text" placeholder="¿A quién querés ver?" maxlength="120" required/></label><div class="request-form-row"><label>Cantidad de entradas<input name="quantity" type="number" min="1" max="30" value="2" required/></label><label>Día o fecha<input name="day" type="text" placeholder="Ej.: sábado 15/11" maxlength="80" required/></label></div><input class="contact-honeypot" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true"/><button class="button button-lime" type="submit">Enviar consulta ${icon('arrow')}</button><p class="form-status" role="status" aria-live="polite"></p></form></div></section>`;
   const chips = document.getElementById('category-chips');
   const categories = ['Todos', ...new Set(events.map(event => event.category))];
   chips.innerHTML = categories.map((category,index) => `<button class="chip${index===0?' active':''}" type="button" data-category="${esc(category)}" aria-pressed="${index===0}">${esc(category)}</button>`).join('');
@@ -87,7 +87,7 @@ function renderHome() {
     const quantity = Number(form.elements.quantity.value);
     const day = form.elements.day.value.trim();
     if (!event || !day || !Number.isInteger(quantity) || quantity < 1 || quantity > 30) return;
-    await sendInquiry(form, { name:form.elements.name.value.trim(), email:form.elements.email.value.trim(), event, date:day, venue:'', sector:'', quantity, message:'Quiero saber si pueden conseguir entradas.' });
+    await sendInquiry(form, { name:form.elements.name.value.trim(), email:form.elements.email.value.trim(), phone:form.elements.phone.value.trim(), event, date:day, venue:'', sector:'', quantity, message:'Quiero saber si pueden conseguir entradas.' });
   });
   updateGrid();
 }
@@ -120,7 +120,7 @@ function renderDetail(event) {
     <div class="wrap event-shell">
       <div class="journey-intro">
         <div><span class="eyebrow">Entradas disponibles</span><h2>Elegí tu lugar en 3 pasos.</h2></div>
-        <p>Primero la fecha, después el sector. Dejanos tus datos y te respondemos por correo.</p>
+        <p>Primero la fecha, después el sector. Dejanos tus datos y te respondemos por correo o WhatsApp.</p>
       </div>
       <div class="journey-panel">
         <section class="journey-step" id="step-date">
@@ -132,8 +132,8 @@ function renderDetail(event) {
           <div class="seat-choice-grid"><div id="sector-map"></div><div class="sector-picker"><span class="field-label">Sectores con stock</span><div class="sector-options" id="sector-options"></div><p>Marcamos en el plano únicamente los sectores cargados para esta función.</p></div></div>
         </section>
         <section class="journey-step" id="step-consult">
-          <header class="journey-step-head"><span class="journey-number">03</span><div><h3>Revisá y consultá</h3><p>Te confirmamos disponibilidad y próximos pasos por correo.</p></div></header>
-          <div class="checkout-grid"><div class="choice-summary"><small>Tu selección</small><strong id="selected-date"></strong><span id="selected-sector-label"></span></div><form class="checkout-actions request-form detail-inquiry" id="event-inquiry-form"><div class="quantity-row"><span class="field-label">Cantidad de entradas</span><div class="quantity-control"><button type="button" id="qty-minus" aria-label="Restar una entrada">−</button><span id="quantity" aria-live="polite">1</span><button type="button" id="qty-plus" aria-label="Sumar una entrada">+</button></div></div><label>Tu nombre<input name="name" type="text" autocomplete="name" maxlength="80" required/></label><label>Tu correo<input name="email" type="email" autocomplete="email" maxlength="254" required/></label><input class="contact-honeypot" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true"/><button class="button button-purple" id="book-button" type="submit">Consultar disponibilidad ${icon('arrow')}</button><p class="form-status" role="status" aria-live="polite"></p><p>La consulta no reserva entradas ni descuenta stock.</p></form></div>
+          <header class="journey-step-head"><span class="journey-number">03</span><div><h3>Revisá y consultá</h3><p>Te confirmamos disponibilidad y próximos pasos por correo o WhatsApp.</p></div></header>
+          <div class="checkout-grid"><div class="choice-summary"><small>Tu selección</small><strong id="selected-date"></strong><span id="selected-sector-label"></span></div><form class="checkout-actions request-form detail-inquiry" id="event-inquiry-form"><div class="quantity-row"><span class="field-label">Cantidad de entradas</span><div class="quantity-control"><button type="button" id="qty-minus" aria-label="Restar una entrada">−</button><span id="quantity" aria-live="polite">1</span><button type="button" id="qty-plus" aria-label="Sumar una entrada">+</button></div></div><label>Tu nombre<input name="name" type="text" autocomplete="name" maxlength="80" required/></label><label>Tu correo<input name="email" type="email" autocomplete="email" maxlength="254" required/></label><label><span>Tu WhatsApp <small class="field-hint">con código de país</small></span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+54 9 11 1234 5678" minlength="11" maxlength="25" pattern="\\+[0-9 ()-]{10,24}" required/></label><input class="contact-honeypot" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true"/><button class="button button-purple" id="book-button" type="submit">Consultar disponibilidad ${icon('arrow')}</button><p class="form-status" role="status" aria-live="polite"></p><p>La consulta no reserva entradas ni descuenta stock.</p></form></div>
         </section>
       </div>
       <div class="more-grid"><section class="detail-section about-event"><span class="eyebrow">Sobre el evento</span><h2>Una noche para recordar.</h2><div class="detail-description">${esc(event.description).split(/\n+/).map(p=>`<p>${p}</p>`).join('')}</div><div class="info-strip"><span class="info-pill">${icon('pin')} ${esc(event.venue)}</span><span class="info-pill">${icon('calendar')} Desde ${dateFmt.format(dateValue(first))}</span></div></section>${venueMap(event)}</div>
@@ -173,7 +173,7 @@ function renderDetail(event) {
     const sector = selectedOccurrence.sectors.find(item=>item.id===selectedSectorId && item.quantity>0);
     if (!sector) return;
     const form = e.currentTarget;
-    await sendInquiry(form, { name:form.elements.name.value.trim(), email:form.elements.email.value.trim(), event:event.title, date:`${prettyDate(selectedOccurrence)}${selectedOccurrence.time ? ` · ${selectedOccurrence.time} hs` : ''}`, venue:event.venue, sector:sector.name, quantity, message:'' });
+    await sendInquiry(form, { name:form.elements.name.value.trim(), email:form.elements.email.value.trim(), phone:form.elements.phone.value.trim(), event:event.title, date:`${prettyDate(selectedOccurrence)}${selectedOccurrence.time ? ` · ${selectedOccurrence.time} hs` : ''}`, venue:event.venue, sector:sector.name, quantity, message:'' });
   });
   renderSelection();
 }

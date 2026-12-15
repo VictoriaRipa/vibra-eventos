@@ -3,6 +3,10 @@ const { z } = require('zod');
 const inquirySchema = z.strictObject({
   name: z.string().trim().min(2).max(80).regex(/^[^\r\n]+$/),
   email: z.email().max(254),
+  phone: z.string().trim().min(11).max(25).regex(/^\+[0-9 ()-]+$/).refine(value => {
+    const digits = value.replace(/\D/g, '');
+    return digits.length >= 11 && digits.length <= 15;
+  }),
   event: z.string().trim().min(2).max(120).regex(/^[^\r\n]+$/),
   date: z.string().trim().min(2).max(80).regex(/^[^\r\n]+$/),
   venue: z.string().trim().max(120).regex(/^[^\r\n]*$/).default(''),
@@ -38,6 +42,8 @@ async function deliverInquiry(inquiry, options = {}) {
         text: [
           `Nombre: ${inquiry.name}`,
           `Correo: ${inquiry.email}`,
+          `WhatsApp: ${inquiry.phone}`,
+          `Abrir chat: https://wa.me/${inquiry.phone.replace(/\D/g, '')}`,
           `Evento: ${inquiry.event}`,
           `Fecha: ${inquiry.date}`,
           `Lugar: ${inquiry.venue || 'A confirmar'}`,
